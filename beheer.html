@@ -418,7 +418,7 @@
       <div class="stats" id="accStats" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));"></div>
       <div class="toolbar">
         <div class="filters">
-          <input type="text" id="accSearch" placeholder="Zoek op serienummer, scherm of locatie…">
+          <input type="text" id="accSearch" placeholder="Zoek op ID, serienummer, scherm of locatie…">
           <div class="chips" id="accChips"></div><select id="accTypeFilter" style="display:none"><option value="">Alle</option></select>
           <span class="count-text" id="accCount"></span>
         </div>
@@ -431,7 +431,8 @@
       <div class="add-screen-card" id="addAccCard" style="display:none;">
         <div class="add-screen-grid">
           <div><label>Type *</label><select id="newAccType"></select></div>
-          <div><label>Serienummer(s) *</label><input type="text" id="newAccID" placeholder="meerdere? scheid met komma"></div>
+          <div><label>Serienummer(s)</label><input type="text" id="newAccSerial" placeholder="meerdere? scheid met komma"></div>
+          <div><label>ID <span style="text-transform:none;font-weight:400;color:var(--muted);">(leeg = automatisch)</span></label><input type="text" id="newAccID" placeholder=""><div class="acc-sub" id="newAccNext"></div></div>
           <div><label>Gekoppeld aan scherm (optioneel)</label><input type="text" id="newAccScherm" list="scrlist" placeholder="serienummer scherm"></div>
           <div><label>Notities</label><input type="text" id="newAccNotities"></div>
         </div>
@@ -443,7 +444,7 @@
       </div>
 
       <div class="list-card">
-        <div class="list-head acc-cols" id="accHead"><div class="sortable" data-sort="type">Type <i></i></div><div class="sortable" data-sort="id">Serienummer <i></i></div><div class="sortable" data-sort="where">Waar <i></i></div><div>Scherm</div><div></div></div>
+        <div class="list-head acc-cols" id="accHead"><div class="sortable" data-sort="type">Type <i></i></div><div class="sortable" data-sort="id">ID / serienummer <i></i></div><div class="sortable" data-sort="where">Waar <i></i></div><div>Scherm</div><div></div></div>
         <div id="accRows"></div>
       </div>
     </div>
@@ -669,7 +670,7 @@
           '<div style="color:var(--muted);">' + fmtDate(req.timestamp) + '</div>' +
           '<div title="' + esc(req.shipCompanyName) + '"><strong>' + esc(req.shipCompanyName) + '</strong><br><span style="color:var(--muted);font-size:12px;">' + esc(req.organisation) + '</span></div>' +
           '<div title="' + esc(req.demoProduct) + '">' + esc(req.demoProduct) + '</div>' +
-          '<div>' + badge('Air', req.airServerNodig) + badge('PC', req.demoPCNodig) + badge('Nav', req.navigatorNodig) + (req.cameraModel ? '<span class="badge on" title="' + esc(req.cameraModel) + ' camera">' + esc(req.cameraModel) + '</span>' : badge('Cam', req.cameraNodig)) + (hasButton(req) ? '<span class="badge on" title="' + esc(req.buttonSerienummers ? 'Button: ' + req.buttonSerienummers : 'Button: nog geen serienummer ingevuld') + '">Btn' + (req.buttonSerienummers ? ' ✓' : '') + '</span>' : badge('Btn', false)) + '</div>' +
+          '<div>' + badge('Air', req.airServerNodig) + badge('PC', req.demoPCNodig) + badge('Nav', req.navigatorNodig) + (req.cameraModel ? '<span class="badge on" title="' + esc(req.cameraModel) + ' camera">' + esc(req.cameraModel) + '</span>' : badge('Cam', req.cameraNodig)) + (hasButton(req) ? '<span class="badge on" title="' + esc(req.buttonSerienummers ? 'Button: ' + req.buttonSerienummers : 'Button: nog geen ID ingevuld') + '">Btn' + (req.buttonSerienummers ? ' ✓' : '') + '</span>' : badge('Btn', false)) + '</div>' +
           '<div style="font-size:13px;"><div style="white-space:nowrap;font-weight:500;">' + fmtDate(req.dateArrive) + ' → ' + fmtDate(req.datePickup) + '</div>' + (['nieuw', 'bevestigd'].indexOf(req.status) >= 0 ? dayTag(req.dateArrive, 'start') : '') + '</div>' +
           '<div><span class="status-badge ' + esc(req.status) + '">' + esc(req.status) + '</span></div>' +
           '<div class="mono" title="' + esc(req.toegewezenScreenID || '') + '">' + esc(req.toegewezenScreenID || '—') + '</div>' +
@@ -745,7 +746,7 @@
       '<div class="detail-card editable"><div class="detail-card-title">Beheer — Bram / Tom</div><div class="detail-grid">' +
         '<div class="detail-field"><label>Status</label>' + selectHtml('st-' + id, REQUEST_STATUSSEN, req.status) + '</div>' +
         '<div class="detail-field"><label>Toegewezen scherm (serienummer)</label><input type="text" id="scr-' + id + '" list="scrlist" value="' + esc(req.toegewezenScreenID) + '" placeholder="serienummer"><div class="acc-sub">' + reqScreenAccHtml(req.toegewezenScreenID) + '</div></div>' +
-        (hasButton(req) ? '<div class="detail-field full"><label>AirServer Button — serienummer(s)</label><input type="text" id="btn-' + id + '" list="btnlist" value="' + esc(req.buttonSerienummers) + '" placeholder="bv. 123456, 123457"></div>' : '') +
+        (hasButton(req) ? '<div class="detail-field full"><label>AirServer Button — ID(s)</label><input type="text" id="btn-' + id + '" list="btnlist" value="' + esc(req.buttonSerienummers) + '" placeholder="bv. ASCB01, ASCB02"></div>' : '') +
         '<div class="detail-field"><label>Aankomst (aan te passen)</label>' + dateInput('ar-' + id, req.dateArrive) + '</div>' +
         '<div class="detail-field"><label>Ophalen (aan te passen)</label>' + dateInput('pk-' + id, req.datePickup) + '</div>' +
         '<div class="detail-field full"><label>Notities Bram</label><input type="text" id="nt-' + id + '" value="' + esc(req.notitiesBram) + '"></div>' +
@@ -958,7 +959,7 @@
     renderChips('scrChips', 'scrStatusFilter', ['', 'beschikbaar', 'uitgeleend', '3105', 'intern'], v => v === '' ? poolAll.length : poolAll.filter(sc => sc.status === v).length);
     const inList = LATEST_SCREENS;
     const filtered = inList.filter(sc => {
-      const matchesQ = !q || sv(sc.model).includes(q) || sv(sc.locatie).includes(q) || sv(sc.screenID).includes(q) || sv(sc.ops).includes(q) || accOfScreen(sc.screenID).some(a => sv(a.accessoireID).includes(q));
+      const matchesQ = !q || sv(sc.model).includes(q) || sv(sc.locatie).includes(q) || sv(sc.screenID).includes(q) || sv(sc.ops).includes(q) || accOfScreen(sc.screenID).some(a => sv(a.accessoireID).includes(q) || sv(a.serienummer).includes(q));
       const matchesStatus = !statusFilter || sc.status === statusFilter;
       return matchesQ && matchesStatus;
     });
@@ -1286,6 +1287,7 @@
         }
         LATEST_ACC = (data.accessoires || []).map(a => Object.assign({}, a, {
           accessoireID: String(a.accessoireID == null ? '' : a.accessoireID),
+          serienummer: a.serienummer == null ? '' : String(a.serienummer),
           scherm: a.scherm == null ? '' : String(a.scherm)
         }));
         ACC_LOADED = true;
@@ -1324,7 +1326,7 @@
     const q = document.getElementById('accSearch').value.trim().toLowerCase();
     const tf = accTypeSel.value;
     let list = LATEST_ACC.filter(a => (!tf || a.type === tf) &&
-      (!q || [a.accessoireID, a.scherm, a.locatie, a.notities, a.type].some(v => sv(v).includes(q))));
+      (!q || [a.accessoireID, a.serienummer, a.scherm, a.locatie, a.notities, a.type].some(v => sv(v).includes(q))));
     const d = ACC_SORT.dir;
     const typeIdx = a => ACC_TYPES.indexOf(a.type);
     list.sort((a, b) => {
@@ -1364,7 +1366,7 @@
       row.innerHTML =
         '<div class="list-row-summary acc-cols">' +
           '<div>' + esc(a.type) + '</div>' +
-          '<div class="mono" style="font-weight:500;" title="' + esc(id) + '">' + esc(id) + '</div>' +
+          '<div><div class="mono" style="font-weight:600;" title="' + esc(id) + '">' + esc(id) + '</div>' + (a.serienummer ? '<div class="acc-sub mono" title="Serienummer">' + esc(a.serienummer) + '</div>' : '') + '</div>' +
           '<div><span class="status-badge ' + esc(badgeCls) + '">' + esc(st.text) + '</span>' + (st.sub ? '<div class="acc-sub">' + esc(st.sub) + '</div>' : '') + '</div>' +
           '<div class="mono">' + (a.scherm ? esc(a.scherm) : '<span style="color:var(--muted);font-family:Inter,sans-serif;">—</span>') + '</div>' +
           '<div style="text-align:right;">' + (!a.scherm && a.status === 'uitgeleend' ? '<button class="back-avail" data-id="' + esc(id) + '" style="margin-right:6px;">Terug</button>' : '') + '<button class="toggle-details" data-id="' + esc(id) + '">' + (OPEN_ACC_IDS.has(id) ? 'Verberg' : 'Details') + '</button></div>' +
@@ -1392,7 +1394,8 @@
     const id = a.accessoireID;
     return '<div class="detail-wrap"><div class="detail-card editable"><div class="detail-grid">' +
       '<div class="detail-field"><label>Type</label>' + selectHtml('atype-' + id, ACC_TYPES, a.type) + '</div>' +
-      '<div class="detail-field"><label>Serienummer</label><input type="text" id="aid-' + id + '" value="' + esc(id) + '"></div>' +
+      '<div class="detail-field"><label>ID</label><input type="text" id="aid-' + id + '" value="' + esc(id) + '"></div>' +
+      '<div class="detail-field"><label>Serienummer</label><input type="text" id="aser-' + id + '" value="' + esc(a.serienummer) + '"></div>' +
       '<div class="detail-field"><label>Gekoppeld aan scherm</label><input type="text" id="ascherm-' + id + '" list="scrlist" value="' + esc(a.scherm) + '" placeholder="leeg = niet in een scherm"></div>' +
       '<div class="detail-field"><label>Status <span style="text-transform:none;font-weight:400;color:var(--muted);">(alleen als niet in een scherm)</span></label>' + selectHtml('astatus-' + id, ACC_STATUSSEN, a.status || 'beschikbaar') + '</div>' +
       '<div class="detail-field"><label>Locatie / klant <span style="text-transform:none;font-weight:400;color:var(--muted);">(bij uitgeleend)</span></label><input type="text" id="aloc-' + id + '" value="' + esc(a.locatie) + '"></div>' +
@@ -1423,15 +1426,17 @@
     const a = LATEST_ACC.find(x => x.accessoireID === id);
     const g = k => document.getElementById(k + '-' + id).value;
     const newId = g('aid').trim();
-    if (!newId) { toast('Serienummer mag niet leeg zijn'); return; }
-    if (newId.toLowerCase() !== id.toLowerCase() && LATEST_ACC.some(x => x.accessoireID.toLowerCase() === newId.toLowerCase())) { toast('Dit serienummer bestaat al'); return; }
+    if (!newId) { toast('ID mag niet leeg zijn'); return; }
+    if (newId.toLowerCase() !== id.toLowerCase() && LATEST_ACC.some(x => x.accessoireID.toLowerCase() === newId.toLowerCase())) { toast('Dit ID bestaat al'); return; }
+    const ser = g('aser').trim();
+    if (ser && LATEST_ACC.some(x => x.accessoireID !== id && x.serienummer.toLowerCase() === ser.toLowerCase())) { toast('Dit serienummer staat al in het register'); return; }
     const type = g('atype'), scherm = g('ascherm').trim();
     if (scherm && !LATEST_SCREENS.some(s => String(s.screenID) === scherm)) { toast('Scherm ' + scherm + ' bestaat niet'); return; }
     if (scherm) {
       const other = LATEST_ACC.find(x => x.accessoireID !== id && x.type === type && String(x.scherm) === scherm);
       if (other && !confirm('Scherm ' + scherm + ' heeft al ' + type + ' ' + other.accessoireID + '.\n\nDie wordt losgemaakt van het scherm (blijft in het register staan). Doorgaan?')) return;
     }
-    const fields = { type: type, status: g('astatus'), scherm: scherm, locatie: g('aloc'), notities: g('anot') };
+    const fields = { type: type, status: g('astatus'), scherm: scherm, locatie: g('aloc'), notities: g('anot'), serienummer: ser };
     if (newId !== id) fields.newAccessoireId = newId;
     accUpdate(id, fields, 'Accessoire bijgewerkt', btn);
   }
@@ -1446,36 +1451,58 @@
       .catch(() => { toast('Mislukt: kan niet verbinden'); btn.disabled = false; });
   }
 
-  // ---- Nieuw accessoire (meerdere serienummers tegelijk mogelijk) ----
+  // ---- Nieuw accessoire: ID wordt automatisch aangemaakt; serienummers mogen meerdere tegelijk ----
+  const ACC_PREFIX = { 'AirServer': 'AS3-', 'AirServer Button': 'ASCB', 'OPS': 'OPS-', 'Camera Spitfire': 'SPF-', 'Camera Agora': 'AGO-' };
+  function accNextIds(type, count) {
+    const prefix = ACC_PREFIX[type] || 'ACC-';
+    let max = 0;
+    LATEST_ACC.forEach(a => { const m = a.accessoireID.toLowerCase().startsWith(prefix.toLowerCase()) && /^\d+$/.test(a.accessoireID.slice(prefix.length)) ? parseInt(a.accessoireID.slice(prefix.length), 10) : 0; if (m > max) max = m; });
+    const out = [];
+    for (let i = 1; i <= count; i++) out.push(prefix + String(max + i).padStart(2, '0'));
+    return out;
+  }
+  function updateNextHint() {
+    const type = document.getElementById('newAccType').value;
+    const n = Math.max(1, document.getElementById('newAccSerial').value.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean).length);
+    const ids = accNextIds(type, n);
+    document.getElementById('newAccNext').textContent = 'Volgend ID: ' + (ids.length > 3 ? ids[0] + ' … ' + ids[ids.length - 1] : ids.join(', '));
+  }
+  ['newAccType', 'newAccSerial'].forEach(i => document.getElementById(i).addEventListener('input', updateNextHint));
+  document.getElementById('newAccType').addEventListener('change', updateNextHint);
+
   const addAccCard = document.getElementById('addAccCard');
   function toggleAddAcc(show) {
     addAccCard.style.display = show ? 'block' : 'none';
     document.getElementById('addAccErr').textContent = '';
-    if (show) { ['newAccID', 'newAccScherm', 'newAccNotities'].forEach(i => document.getElementById(i).value = ''); document.getElementById('newAccID').focus(); }
+    if (show) { ['newAccSerial', 'newAccID', 'newAccScherm', 'newAccNotities'].forEach(i => document.getElementById(i).value = ''); updateNextHint(); document.getElementById('newAccSerial').focus(); }
   }
   document.getElementById('addAccToggle').addEventListener('click', () => toggleAddAcc(addAccCard.style.display !== 'block'));
   document.getElementById('addAccCancel').addEventListener('click', () => toggleAddAcc(false));
   document.getElementById('addAccSubmit').addEventListener('click', () => {
     const err = document.getElementById('addAccErr'), submit = document.getElementById('addAccSubmit');
     const type = document.getElementById('newAccType').value;
-    const ids = Array.from(new Set(document.getElementById('newAccID').value.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean)));
+    const sers = Array.from(new Set(document.getElementById('newAccSerial').value.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean)));
+    const manualId = document.getElementById('newAccID').value.trim();
     const scherm = document.getElementById('newAccScherm').value.trim();
     const notities = document.getElementById('newAccNotities').value.trim();
-    if (!ids.length) { err.textContent = 'Vul minstens één serienummer in.'; return; }
-    if (ids.length > 1 && scherm) { err.textContent = 'Koppelen aan een scherm kan alleen bij één serienummer tegelijk.'; return; }
-    const dup = ids.find(i => LATEST_ACC.some(x => x.accessoireID.toLowerCase() === i.toLowerCase()));
-    if (dup) { err.textContent = 'Serienummer ' + dup + ' bestaat al.'; return; }
+    if (!sers.length && !manualId) { err.textContent = 'Vul minstens één serienummer in (of een ID).'; return; }
+    const count = Math.max(1, sers.length);
+    if (count > 1 && (manualId || scherm)) { err.textContent = 'Eigen ID en koppelen aan een scherm kan alleen bij één serienummer tegelijk.'; return; }
+    if (manualId && LATEST_ACC.some(x => x.accessoireID.toLowerCase() === manualId.toLowerCase())) { err.textContent = 'ID ' + manualId + ' bestaat al.'; return; }
+    const dupSer = sers.find(s => LATEST_ACC.some(x => x.serienummer && x.serienummer.toLowerCase() === s.toLowerCase()));
+    if (dupSer) { err.textContent = 'Serienummer ' + dupSer + ' staat al in het register.'; return; }
     if (scherm && !LATEST_SCREENS.some(s => String(s.screenID) === scherm)) { err.textContent = 'Scherm ' + scherm + ' bestaat niet.'; return; }
     if (scherm) {
       const other = LATEST_ACC.find(x => x.type === type && String(x.scherm) === scherm);
       if (other && !confirm('Scherm ' + scherm + ' heeft al ' + type + ' ' + other.accessoireID + '. Die wordt losgemaakt. Doorgaan?')) return;
     }
     err.textContent = ''; submit.disabled = true; submit.textContent = 'Toevoegen…';
-    let done = 0;
-    ids.reduce((p, id) => p.then(() => fetch(APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'addAccessoire', password: PASSWORD, accessoireID: id, type: type, status: 'beschikbaar', scherm: scherm, notities: notities }) })
-      .then(r => r.json()).then(d => { if (!d.ok) throw new Error(d.error); done++; })), Promise.resolve())
-      .then(() => { toast(done + ' accessoire' + (done === 1 ? '' : 's') + ' toegevoegd'); toggleAddAcc(false); loadScreens(); loadAccessories(); })
-      .catch(e => { err.textContent = 'Mislukt na ' + done + ' van ' + ids.length + ': ' + (e.message || e); loadAccessories(); })
+    const made = [];
+    const jobs = sers.length ? sers : [''];
+    jobs.reduce((p, sn) => p.then(() => fetch(APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'addAccessoire', password: PASSWORD, accessoireID: manualId, serienummer: sn, type: type, status: 'beschikbaar', scherm: scherm, notities: notities }) })
+      .then(r => r.json()).then(d => { if (!d.ok) throw new Error(d.error); made.push(d.accessoireID); })), Promise.resolve())
+      .then(() => { toast(made.length === 1 ? 'Toegevoegd: ' + made[0] : made.length + ' toegevoegd: ' + made[0] + ' t/m ' + made[made.length - 1]); toggleAddAcc(false); loadScreens(); loadAccessories(); })
+      .catch(e => { err.textContent = 'Mislukt na ' + made.length + ' van ' + jobs.length + ': ' + (e.message || e); loadAccessories(); })
       .finally(() => { submit.disabled = false; submit.textContent = 'Toevoegen'; });
   });
 </script>
