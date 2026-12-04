@@ -125,6 +125,7 @@
   .status-badge.nieuw, .status-badge.wachtend { background: linear-gradient(180deg,#f7a64a,var(--accent-dark)); }
   .status-badge.toegewezen { background: linear-gradient(180deg,#0b4fc4,var(--navy)); }
   .status-badge.uitgeleend { background: linear-gradient(180deg,#f7a64a,var(--accent-dark)); }
+  .status-badge.gereserveerd { background: linear-gradient(180deg,#9b6fe0,#6b3fb8); }
   .status-badge.bevestigd, .status-badge.onderweg { background: linear-gradient(180deg,#3cc3ee,#1198c8); }
   .status-badge.afgerond { background: linear-gradient(180deg,#8291A3,var(--muted)); }
   .status-badge.intern { background: linear-gradient(180deg,#8291A3,var(--muted)); }
@@ -222,6 +223,7 @@
   .status-badge.bevestigd::before, .status-badge.onderweg::before { background: var(--cyan); }
   .status-badge.beschikbaar::before, .status-badge.gereed::before, .status-badge.opgelost::before { background: var(--ok); }
   .status-badge.uitgeleend::before { background: var(--accent-dark); }
+  .status-badge.gereserveerd::before { background: #6b3fb8; }
   .status-badge.geannuleerd::before, .status-badge.onderhoud::before, .status-badge.open::before { background: var(--warn); }
 
   .daytag { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 1px 7px; margin-top: 3px; }
@@ -234,7 +236,7 @@
   .sec-head .count { font-size: 12px; font-weight: 600; background: #E9EEF6; color: #3B4A63; border-radius: 999px; padding: 1px 8px; }
   .sec-head .hint { font-size: 13px; color: var(--muted); }
   .sdot { width: 10px; height: 10px; border-radius: 50%; background: #8291A3; }
-  .sdot.beschikbaar { background: var(--ok); } .sdot[class~="3105"] { background: var(--navy); } .sdot.intern { background: #8291A3; }
+  .sdot.gereserveerd { background: #6b3fb8; } .sdot.beschikbaar { background: var(--ok); } .sdot[class~="3105"] { background: var(--navy); } .sdot.intern { background: #8291A3; }
   .grp-head { padding: 7px 20px; background: #F1F5FA; border-bottom: 1px solid #E6EBF2; color: #3B4A63; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
   .list-row.just-returned, .list-row.just-returned:nth-child(even) { background: #E8F5EC; box-shadow: inset 3px 0 0 var(--ok); }
   .newtag { font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; color: var(--ok); background: #fff; border: 1px solid #B7DFC4; border-radius: 6px; padding: 1px 6px; margin-left: 6px; }
@@ -460,7 +462,7 @@
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwW47To7cT25obf3vAOVja0q42K3Hq6XWPyHr9R_lrz48llx8-hpR_hRAw3zPPyiUZ3/exec';
 
   const REQUEST_STATUSSEN = ['nieuw', 'bevestigd', 'afgerond', 'geannuleerd'];
-  const SCREEN_STATUSSEN = ['beschikbaar', 'uitgeleend', 'intern', '3105'];
+  const SCREEN_STATUSSEN = ['beschikbaar', 'gereserveerd', 'uitgeleend', 'intern', '3105'];
   const TRANSPORT_NOTES = {
     'Legamaster Netherlands': ['Zelf uitrijden (goedkoper).'],
     'Legamaster Germany': ['Meestal zelf uitrijden.', 'Transportkosten altijd bij LMGmbH plaatsen — doorgeven aan Logistiek.'],
@@ -578,7 +580,7 @@
 
   // populate status filter dropdowns once
   document.getElementById('reqStatusFilter').innerHTML += REQUEST_STATUSSEN.map(s => '<option value="' + s + '">' + s + '</option>').join('');
-  document.getElementById('scrStatusFilter').innerHTML += ['beschikbaar', 'uitgeleend', '3105', 'intern'].map(s => '<option value="' + s + '">' + s + '</option>').join('');
+  document.getElementById('scrStatusFilter').innerHTML += ['beschikbaar', 'gereserveerd', 'uitgeleend', '3105', 'intern'].map(s => '<option value="' + s + '">' + s + '</option>').join('');
 
   // ---- Requests ----
   function loadRequests() {
@@ -830,6 +832,9 @@
     if (scr0 && newScr !== String(req0.toegewezenScreenID || '').trim() && ['afgerond', 'geannuleerd'].indexOf(payload.status) < 0) {
       if (scr0.status === 'uitgeleend') {
         toast('Let op: scherm ' + newScr + ' staat al op uitgeleend (' + (scr0.locatie || 'onbekende locatie') + ')');
+      } else if (scr0.status === 'gereserveerd' && !confirm('Scherm ' + newScr + ' is GERESERVEERD' + (scr0.locatie ? ' voor ' + scr0.locatie : '') + (scr0.uitleendatum ? ' (vanaf ' + fmtDate(scr0.uitleendatum) + ')' : '') + '.\n\nToch aan deze aanvraag koppelen?')) {
+        btn.disabled = false; btn.textContent = 'Wijzigingen opslaan';
+        return;
       } else {
         const loc = [req0.shipCompanyName, req0.shipPostalCity].filter(Boolean).join(', ');
         const wie = req0.responsibleSalesTeamMember || req0.requestBy || '';
@@ -909,7 +914,7 @@
   }
 
   // Volgorde in de Schermen-tab: beschikbaar, 3105, intern (uitgeleend staat alleen onder "Op locatie")
-  const SCREEN_LIST_ORDER = ['beschikbaar', 'uitgeleend', '3105', 'intern'];
+  const SCREEN_LIST_ORDER = ['beschikbaar', 'gereserveerd', 'uitgeleend', '3105', 'intern'];
   const cmpText = (x, y) => String(x).localeCompare(String(y), 'nl', { numeric: true });
   // Modelvolgorde: eerst productlijn (DIS, EVP, …), dan generatie (laatste 2 cijfers: 10, 20, 00, 01),
   // dan schermgrootte (voorste cijfers: 43, 55, 65 …). Zo staan alle DISxx10 voor alle DISxx20.
@@ -957,7 +962,7 @@
     const q = document.getElementById('scrSearch').value.trim().toLowerCase();
     const statusFilter = document.getElementById('scrStatusFilter').value;
     const poolAll = LATEST_SCREENS;
-    renderChips('scrChips', 'scrStatusFilter', ['', 'beschikbaar', 'uitgeleend', '3105', 'intern'], v => v === '' ? poolAll.length : poolAll.filter(sc => sc.status === v).length);
+    renderChips('scrChips', 'scrStatusFilter', ['', 'beschikbaar', 'gereserveerd', 'uitgeleend', '3105', 'intern'], v => v === '' ? poolAll.length : poolAll.filter(sc => sc.status === v).length);
     const inList = LATEST_SCREENS;
     const filtered = inList.filter(sc => {
       const matchesQ = !q || sv(sc.model).includes(q) || sv(sc.locatie).includes(q) || sv(sc.screenID).includes(q) || sv(sc.ops).includes(q) || accOfScreen(sc.screenID).some(a => sv(a.accessoireID).includes(q) || sv(a.serienummer).includes(q));
@@ -1003,7 +1008,7 @@
           '<div><span class="status-badge ' + esc(scr.status) + '">' + esc(scr.status) + '</span></div>' +
           '<div style="color:var(--muted);">' + esc(scr.firmwareVersie || '—') + '</div>' +
           accLinesHtml(id, scr.ops) +
-          '<div title="' + esc(scr.locatie || '') + '">' + esc(scr.locatie || '—') + '</div>' +
+          '<div title="' + esc(scr.locatie || '') + '">' + esc(scr.locatie || '—') + (scr.status === 'gereserveerd' && (scr.uitleendatum || scr.verwachteTerugkomst) ? '<div style="font-size:11.5px;color:#6b3fb8;font-weight:600;">' + (scr.uitleendatum ? 'vanaf ' + esc(fmtDate(scr.uitleendatum)) : '') + (scr.verwachteTerugkomst ? ' tot ' + esc(fmtDate(scr.verwachteTerugkomst)) : '') + '</div>' : '') + '</div>' +
           '<div style="text-align:right;"><button class="toggle-details" data-id="' + esc(id) + '">' + (OPEN_SCREEN_IDS.has(id) ? 'Verberg' : 'Details') + '</button></div>' +
         '</div>' +
         '<div class="detail-row" id="sdetail-' + esc(id) + '"></div>';
@@ -1033,9 +1038,9 @@
       '<div class="detail-field"><label>Serienummer</label><input type="text" id="scid-' + id + '" value="' + esc(scr.screenID) + '"></div>' +
       '<div class="detail-field"><label>Status</label>' + selectHtml('scst-' + id, SCREEN_STATUSSEN, scr.status) + '</div>' +
       '<div class="detail-field"><label>Model</label><input type="text" id="scmodel-' + id + '" value="' + esc(scr.model) + '"></div>' +
-      '<div class="detail-field"><label>Locatie</label><input type="text" id="scloc-' + id + '" value="' + esc(scr.locatie) + '"></div>' +
+      '<div class="detail-field"><label>Locatie / klant <span style="text-transform:none;font-weight:400;color:var(--muted);">(bij gereserveerd: waarvoor)</span></label><input type="text" id="scloc-' + id + '" value="' + esc(scr.locatie) + '"></div>' +
       '<div class="detail-field"><label>Verantwoordelijke</label><input type="text" id="scver-' + id + '" value="' + esc(scr.verantwoordelijke) + '" placeholder="Niet toegewezen"></div>' +
-      '<div class="detail-field"><label>Uitleendatum</label>' + dateInput('scuit-' + id, scr.uitleendatum) + '</div>' +
+      '<div class="detail-field"><label>Uitleendatum <span style="text-transform:none;font-weight:400;color:var(--muted);">(gereserveerd: start demo)</span></label>' + dateInput('scuit-' + id, scr.uitleendatum) + '</div>' +
       '<div class="detail-field"><label>Verwacht terug</label>' + dateInput('scterug-' + id, scr.verwachteTerugkomst) + '</div>' +
       '<div class="detail-field full"><label>Accessoires in dit scherm <span style="text-transform:none;font-weight:400;color:var(--muted);">— koppelen/wijzigen doe je in de tab Accessoires</span></label><div class="static">' + (accOfScreen(id).length ? accOfScreen(id).map(a => esc(a.type) + ' <span class="mono">' + esc(a.accessoireID) + '</span>' + (a.serienummer ? ' <span class="mono" style="color:var(--muted);">(S/N ' + esc(a.serienummer) + ')</span>' : '')).join(' &nbsp;·&nbsp; ') : (scr.ops ? 'OPS <span class="mono">' + esc(scr.ops) + '</span>' : '—')) + '</div></div>' +
       '<div class="detail-field"><label>Firmware</label><input type="text" id="scfw-' + id + '" value="' + esc(scr.firmwareVersie) + '"></div>' +
