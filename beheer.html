@@ -470,7 +470,7 @@
   // Vul dit in na het deployen van de Apps Script Web App:
   const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwW47To7cT25obf3vAOVja0q42K3Hq6XWPyHr9R_lrz48llx8-hpR_hRAw3zPPyiUZ3/exec';
 
-  const REQUEST_STATUSSEN = ['nieuw', 'bevestigd', 'afgerond', 'geannuleerd'];
+  const REQUEST_STATUSSEN = ['nieuw', 'bevestigd', 'uitgeleend', 'afgerond', 'geannuleerd'];
   const SCREEN_STATUSSEN = ['beschikbaar', 'gereserveerd', 'uitgeleend', 'intern', '3105'];
   const TRANSPORT_NOTES = {
     'Legamaster Netherlands': ['Zelf uitrijden (goedkoper).'],
@@ -640,6 +640,7 @@
     box.innerHTML =
       card('warn', 'Nieuw — actie nodig', n('nieuw'), soon ? soon + ' start binnen ' + URGENT_DAYS + ' dagen' : 'geen haast') +
       card('', 'Bevestigd', n('bevestigd'), 'klaar voor verzending') +
+      card('', 'Uitgeleend', n('uitgeleend'), 'staat bij de klant') +
       card('', 'Beschikbaar in pool', avail, 'schermen direct inzetbaar');
   }
 
@@ -917,6 +918,17 @@
         const wie = req0.responsibleSalesTeamMember || req0.requestBy || '';
         if (confirm('Scherm ' + newScr + ' ook op "uitgeleend" zetten?\n\nLocatie: ' + loc + '\nVerantwoordelijke: ' + wie + '\nUitleen: ' + fmtDate(arrIso) + ' → ' + fmtDate(pckIso))) {
           lendPayload = { action: 'updateScreen', password: PASSWORD, screenId: newScr, status: 'uitgeleend', locatie: loc, verantwoordelijke: wie, uitleendatum: arrIso, verwachteTerugkomst: pckIso };
+        }
+      }
+    }
+    // Status 'uitgeleend' (bij de klant) gekozen, maar het scherm staat nog niet op uitgeleend: aanbieden dat meteen te doen.
+    if (!lendPayload && payload.status === 'uitgeleend' && req0.status !== 'uitgeleend' && newScr) {
+      const scU = LATEST_SCREENS.find(s => String(s.screenID) === newScr);
+      if (scU && scU.status !== 'uitgeleend') {
+        const locU = [req0.shipCompanyName, req0.shipPostalCity].filter(Boolean).join(', ');
+        const wieU = req0.responsibleSalesTeamMember || req0.requestBy || '';
+        if (confirm('Scherm ' + newScr + ' staat op "' + scU.status + '". Nu op "uitgeleend" zetten?\n\nLocatie: ' + locU + '\nVerantwoordelijke: ' + wieU + '\nUitleen: ' + fmtDate(arrIso) + ' → ' + fmtDate(pckIso))) {
+          lendPayload = { action: 'updateScreen', password: PASSWORD, screenId: newScr, status: 'uitgeleend', locatie: locU, verantwoordelijke: wieU, uitleendatum: arrIso, verwachteTerugkomst: pckIso };
         }
       }
     }
