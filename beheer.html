@@ -125,6 +125,15 @@
   .status-badge.nieuw, .status-badge.wachtend { background: linear-gradient(180deg,#f7a64a,var(--accent-dark)); }
   .status-badge.toegewezen { background: linear-gradient(180deg,#0b4fc4,var(--navy)); }
   .status-badge.uitgeleend { background: linear-gradient(180deg,#f7a64a,var(--accent-dark)); }
+  .pick-row { display: grid; grid-template-columns: 120px minmax(0,1fr); gap: 8px; align-items: start; margin-bottom: 8px; }
+  .pick-row > label { margin: 8px 0 0; font-size: 12.5px; font-weight: 700; color: var(--navy); text-transform: none; letter-spacing: 0; }
+  .pick-selects { display: flex; flex-direction: column; gap: 6px; }
+  .acc-pick .pick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .pick-chip { display: inline-flex; align-items: center; gap: 6px; background: #EAF0FB; border: 1px solid #C9D6EE; color: var(--navy); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 12.5px; font-weight: 600; }
+  .pick-chip small { font-weight: 400; color: var(--muted); }
+  .pick-chip.unknown { background: #FDECEA; border-color: #F3B9B3; color: var(--warn); }
+  .pick-x { border: 0; background: rgba(0,0,0,.08); color: inherit; width: 18px; height: 18px; border-radius: 50%; line-height: 16px; padding: 0; cursor: pointer; font-size: 13px; box-shadow: none; }
+  .pick-x:hover { background: rgba(0,0,0,.2); }
   .status-badge.gereserveerd { background: linear-gradient(180deg,#9b6fe0,#6b3fb8); }
   .status-badge.bevestigd, .status-badge.onderweg { background: linear-gradient(180deg,#3cc3ee,#1198c8); }
   .status-badge.afgerond { background: linear-gradient(180deg,#8291A3,var(--muted)); }
@@ -684,6 +693,7 @@
       const detailHost = row.querySelector('#detail-' + id);
       detailHost.style.display = OPEN_REQUEST_IDS.has(id) ? 'block' : 'none';
       detailHost.innerHTML = requestDetailHtml(req);
+      detailHost.querySelectorAll('.acc-pick').forEach(renderAccPick);
     });
 
     container.querySelectorAll('button.toggle-details').forEach(btn => {
@@ -712,6 +722,73 @@
 
   // Hoort er een AirServer Button bij deze aanvraag (los product of als extra)?
   function hasButton(req) { return req.demoProduct === 'AirServer Button' || req.airServerButtonNodig === 'Ja' || req.airServerButtonNodig === true; }
+
+
+  // ---- Keuzelijsten voor scherm en losse accessoires (in plaats van typen)
+  const PICK_STATUS_ORDER = ['beschikbaar', 'gereserveerd', 'uitgeleend', 'intern', '3105'];
+  function screenPickHtml(fieldId, current) {
+    const cur = String(current || '').trim();
+    const list = (typeof LATEST_SCREENS !== 'undefined' ? LATEST_SCREENS : []);
+    let h = '<select id="' + fieldId + '" class="pick-screen"><option value="">— geen scherm —</option>';
+    PICK_STATUS_ORDER.forEach(st => {
+      const items = list.filter(s => s.status === st).sort((a, b) => cmpModel(a.model, b.model) || cmpText(a.screenID, b.screenID));
+      if (!items.length) return;
+      h += '<optgroup label="' + esc(st) + '">' + items.map(s => '<option value="' + esc(s.screenID) + '"' + (String(s.screenID) === cur ? ' selected' : '') + '>' + esc(s.model) + ' · ' + esc(s.screenID) + (s.locatie && st !== 'beschikbaar' ? ' · ' + esc(s.locatie) : '') + '</option>').join('') + '</optgroup>';
+    });
+    if (cur && !list.some(s => String(s.screenID) === cur)) h += '<option value="' + esc(cur) + '" selected>' + esc(cur) + ' (niet in lijst)</option>';
+    return h + '</select>';
+  }
+  function pickIds(v) { return String(v || '').split(/[,;\s]+/).map(x => x.trim()).filter(Boolean); }
+  const PICK_LABEL = { 'AirServer': 'AirServer', 'AirServer Button': 'AirServer Button', 'OPS': 'OPS', 'Camera Spitfire': 'Spitfire', 'Camera Agora': 'Agora' };
+  function accPickHtml(fieldId, value) {
+    return '<div class="acc-pick" data-field="' + fieldId + '"><input type="hidden" id="' + fieldId + '" value="' + esc(pickIds(value).join(', ')) + '"><div class="pick-body"></div></div>';
+  }
+  function renderAccPick(box) {
+    const hid = box.querySelector('input[type=hidden]');
+    const ids = pickIds(hid.value);
+    const acc = (typeof LATEST_ACC !== 'undefined' ? LATEST_ACC : []);
+    const find = x => acc.find(a => String(a.accessoireID).toLowerCase() === x.toLowerCase());
+    const unknown = ids.filter(x => !find(x));
+    const types = (typeof ACC_TYPES !== 'undefined' ? ACC_TYPES : Object.keys(PICK_LABEL));
+    let h = '';
+    types.forEach(t => {
+      const chosen = ids.map(find).filter(a => a && a.type === t).map(a => a.accessoireID);
+      const free = acc.filter(a => a.type === t && !a.scherm).sort((a, b) => cmpText(a.accessoireID, b.accessoireID));
+      const optHtml = cur => '<option value="">— geen —</option>' + free.filter(a => a.accessoireID === cur || chosen.indexOf(a.accessoireID) < 0).map(a =>
+        '<option value="' + esc(a.accessoireID) + '"' + (a.accessoireID === cur ? ' selected' : '') + '>' + esc(a.accessoireID) + (a.serienummer ? ' · ' + esc(a.serienummer) : '') + (a.status === 'beschikbaar' ? '' : ' — ' + esc(a.status) + (a.locatie ? ' (' + esc(a.locatie) + ')' : '')) + '</option>').join('');
+      const slots = chosen.concat(chosen.length < free.length + 0 || !free.length ? [''] : []);
+      h += '<div class="pick-row"><label>' + esc(PICK_LABEL[t] || t) + '</label><div class="pick-selects">' +
+        slots.map(cur => '<select class="pick-sel" data-type="' + esc(t) + '">' + optHtml(cur) + '</select>').join('') + '</div></div>';
+    });
+    if (unknown.length) h += '<div class="pick-row"><label>Niet in register</label><div class="pick-chips">' + unknown.map(x => '<span class="pick-chip unknown" title="Niet in het register">' + esc(x) + '<button type="button" class="pick-x" data-id="' + esc(x) + '" aria-label="Verwijderen">×</button></span>').join('') + '</div></div>';
+    box.querySelector('.pick-body').innerHTML = h;
+  }
+  function refreshScreenPicks() {
+    document.querySelectorAll('select.pick-screen').forEach(sel => { const tmp = document.createElement('div'); tmp.innerHTML = screenPickHtml(sel.id, sel.value); sel.innerHTML = tmp.firstChild.innerHTML; sel.value = sel.value; });
+  }
+  function renderAllAccPicks() { document.querySelectorAll('.acc-pick').forEach(renderAccPick); }
+  document.addEventListener('change', e => {
+    const t = e.target;
+    if (t.classList && t.classList.contains('pick-sel')) {
+      const box = t.closest('.acc-pick'), hid = box.querySelector('input[type=hidden]');
+      const acc = (typeof LATEST_ACC !== 'undefined' ? LATEST_ACC : []);
+      const known = x => acc.some(a => String(a.accessoireID).toLowerCase() === x.toLowerCase());
+      const keep = pickIds(hid.value).filter(x => !known(x));   // onbekende ID's blijven staan tot ze met × worden verwijderd
+      const chosen = Array.from(box.querySelectorAll('select.pick-sel')).map(s => s.value).filter(Boolean);
+      hid.value = keep.concat(chosen).join(', ');
+      renderAccPick(box);
+    } else if (t.classList && t.classList.contains('pick-screen')) {
+      const sub = document.getElementById('scrsub-' + t.id.replace(/^scr-/, ''));
+      if (sub) sub.innerHTML = reqScreenAccHtml(t.value);
+    }
+  });
+  document.addEventListener('click', e => {
+    const x = e.target.closest && e.target.closest('.pick-x');
+    if (!x) return;
+    const box = x.closest('.acc-pick'), hid = box.querySelector('input[type=hidden]');
+    hid.value = pickIds(hid.value).filter(v => v.toLowerCase() !== x.dataset.id.toLowerCase()).join(', ');
+    renderAccPick(box);
+  });
 
   function requestDetailHtml(req) {
     const id = req.requestID;
@@ -748,8 +825,8 @@
       '</div><div class="dcol dside">' +
       '<div class="detail-card editable"><div class="detail-card-title">Beheer — Bram / Tom</div><div class="detail-grid">' +
         '<div class="detail-field"><label>Status</label>' + selectHtml('st-' + id, REQUEST_STATUSSEN, req.status) + '</div>' +
-        '<div class="detail-field"><label>Toegewezen scherm (serienummer)</label><input type="text" id="scr-' + id + '" list="scrlist" value="' + esc(req.toegewezenScreenID) + '" placeholder="serienummer"><div class="acc-sub">' + reqScreenAccHtml(req.toegewezenScreenID) + '</div></div>' +
-        (hasButton(req) ? '<div class="detail-field full"><label>AirServer Button — ID(s)</label><input type="text" id="btn-' + id + '" list="btnlist" value="' + esc(req.buttonSerienummers) + '" placeholder="bv. ASCB01, ASCB02"></div>' : '') +
+        '<div class="detail-field"><label>Toegewezen scherm</label>' + screenPickHtml('scr-' + id, req.toegewezenScreenID) + '<div class="acc-sub" id="scrsub-' + id + '">' + reqScreenAccHtml(req.toegewezenScreenID) + '</div></div>' +
+        '<div class="detail-field full"><label>Losse accessoires <span style="text-transform:none;font-weight:400;color:var(--muted);">(buttons, AirServers, camera\'s, OPS die los meegaan; accessoires die al in het scherm zitten komen vanzelf mee)</span></label>' + accPickHtml('btn-' + id, req.buttonSerienummers) + '</div>' +
         '<div class="detail-field"><label>Aankomst (aan te passen)</label>' + dateInput('ar-' + id, req.dateArrive) + '</div>' +
         '<div class="detail-field"><label>Ophalen (aan te passen)</label>' + dateInput('pk-' + id, req.datePickup) + '</div>' +
         '<div class="detail-field full"><label>Notities Bram</label><input type="text" id="nt-' + id + '" value="' + esc(req.notitiesBram) + '"></div>' +
@@ -853,15 +930,14 @@
     const scrOtherActive = sid => LATEST_REQUESTS.some(r => String(r.requestID) !== String(id) && isActive(r) && String(r.toegewezenScreenID || '').trim() === String(sid));
     const accPosts = [], scrPosts = [], warns = [];
     if (btnEl && LATEST_ACC.length) {
-      const nowIds = terminal ? [] : splitIds(payload.buttonSerienummers);
+      const nowIds = terminal ? [] : splitIds(payload.buttonSerienummers);   // veldnaam is historisch: bevat alle losse accessoires
       const oldIds = splitIds(req0.buttonSerienummers);
       const findAcc = bid => LATEST_ACC.find(x => lc(x.accessoireID) === lc(bid));
       nowIds.forEach(bid => {
         const a = findAcc(bid);
         if (!a) { warns.push(bid + ' staat niet in het register (wordt alleen bij de aanvraag bewaard)'); return; }
-        if (a.type !== 'AirServer Button') warns.push(bid + ' is in het register geen AirServer Button maar "' + a.type + '"');
-        if (a.scherm) { warns.push(bid + ' zit in scherm ' + a.scherm + ' en wordt niet los uitgeleend'); return; }
-        if (a.status === 'uitgeleend') { if (lc(a.locatie || '') !== lc(locAll)) warns.push(bid + ' staat al uitgeleend' + (a.locatie ? ' (' + a.locatie + ')' : '')); return; }
+        if (a.scherm) { warns.push(bid + ' (' + a.type + ') zit in scherm ' + a.scherm + ' en wordt niet los uitgeleend'); return; }
+        if (a.status === 'uitgeleend') { if (lc(a.locatie || '') !== lc(locAll)) warns.push(bid + ' (' + a.type + ') staat al uitgeleend' + (a.locatie ? ' (' + a.locatie + ')' : '')); return; }
         if (a.status === 'beschikbaar') accPosts.push({ id: a.accessoireID, fields: { status: 'uitgeleend', locatie: locAll }, ok: a.accessoireID + ' uitgeleend' });
         else warns.push(bid + ' heeft in het register status "' + a.status + '"');
       });
@@ -945,6 +1021,7 @@
 
   function renderScreens(screens) {
     LATEST_SCREENS = normScreens(screens);
+    if (typeof refreshScreenPicks === 'function') refreshScreenPicks();
     document.getElementById('tabScrCount').textContent = LATEST_SCREENS.length;
     renderStats();
     document.getElementById('tabLocCount').textContent = LATEST_SCREENS.filter(sc => sc.status === 'uitgeleend').length;
@@ -1152,6 +1229,7 @@
       .then(data => {
         if (!data.ok) return;
         LATEST_SCREENS = normScreens(data.screens);
+        if (typeof refreshScreenPicks === 'function') refreshScreenPicks();
         applyLocFilter();
       });
   }
@@ -1344,6 +1422,7 @@
         ACC_LOADED = true;
         document.getElementById('tabAccCount').textContent = LATEST_ACC.length;
         fillAccDatalist();
+        renderAllAccPicks();
         renderAccStats();
         applyAccFilters();
         // Lijsten die accessoires tonen opnieuw tekenen
@@ -1355,7 +1434,7 @@
   function fillAccDatalist() {
     let dl = document.getElementById('btnlist');
     if (!dl) { dl = document.createElement('datalist'); dl.id = 'btnlist'; document.body.appendChild(dl); }
-    dl.innerHTML = LATEST_ACC.filter(a => a.type === 'AirServer Button').map(a => '<option value="' + esc(a.accessoireID) + '"></option>').join('');
+    dl.innerHTML = LATEST_ACC.filter(a => !a.scherm).map(a => '<option value="' + esc(a.accessoireID) + '">' + esc(a.type) + (a.status === 'beschikbaar' ? '' : ' · ' + esc(a.status)) + '</option>').join('');
   }
 
   function renderAccStats() {
