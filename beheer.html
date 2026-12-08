@@ -753,7 +753,7 @@
     let h = '';
     types.forEach(t => {
       const chosen = ids.map(find).filter(a => a && a.type === t).map(a => a.accessoireID);
-      const free = acc.filter(a => a.type === t && !a.scherm).sort((a, b) => cmpText(a.accessoireID, b.accessoireID));
+      const free = acc.filter(a => a.type === t && (!a.scherm || chosen.indexOf(a.accessoireID) >= 0)).sort((a, b) => cmpText(a.accessoireID, b.accessoireID));
       const optHtml = cur => '<option value="">— geen —</option>' + free.filter(a => a.accessoireID === cur || chosen.indexOf(a.accessoireID) < 0).map(a =>
         '<option value="' + esc(a.accessoireID) + '"' + (a.accessoireID === cur ? ' selected' : '') + '>' + esc(a.accessoireID) + (a.serienummer ? ' · ' + esc(a.serienummer) : '') + (a.status === 'beschikbaar' ? '' : ' — ' + esc(a.status) + (a.locatie ? ' (' + esc(a.locatie) + ')' : '')) + '</option>').join('');
       const slots = chosen.concat(chosen.length < free.length + 0 || !free.length ? [''] : []);
@@ -932,19 +932,32 @@
     if (btnEl && LATEST_ACC.length) {
       const nowIds = terminal ? [] : splitIds(payload.buttonSerienummers);   // veldnaam is historisch: bevat alle losse accessoires
       const oldIds = splitIds(req0.buttonSerienummers);
+      const oldScrId = String(req0.toegewezenScreenID || '').trim();
+      const toScr = (!terminal && newScr) ? newScr : '';          // is er een scherm toegewezen? Dan worden accessoires aan dat scherm gekoppeld
       const findAcc = bid => LATEST_ACC.find(x => lc(x.accessoireID) === lc(bid));
       nowIds.forEach(bid => {
         const a = findAcc(bid);
         if (!a) { warns.push(bid + ' staat niet in het register (wordt alleen bij de aanvraag bewaard)'); return; }
-        if (a.scherm) { warns.push(bid + ' (' + a.type + ') zit in scherm ' + a.scherm + ' en wordt niet los uitgeleend'); return; }
-        if (a.status === 'uitgeleend') { if (lc(a.locatie || '') !== lc(locAll)) warns.push(bid + ' (' + a.type + ') staat al uitgeleend' + (a.locatie ? ' (' + a.locatie + ')' : '')); return; }
-        if (a.status === 'beschikbaar') accPosts.push({ id: a.accessoireID, fields: { status: 'uitgeleend', locatie: locAll }, ok: a.accessoireID + ' uitgeleend' });
-        else warns.push(bid + ' heeft in het register status "' + a.status + '"');
+        const own = a.scherm && String(a.scherm) === oldScrId;     // hoort al bij het scherm van deze aanvraag
+        if (a.scherm && !own && String(a.scherm) !== toScr) { warns.push(bid + ' (' + a.type + ') zit in scherm ' + a.scherm + ' en wordt niet gekoppeld'); return; }
+        if (toScr) {
+          if (String(a.scherm) === toScr) return;                                    // staat er al aan gekoppeld
+          if (!a.scherm && a.status === 'uitgeleend' && lc(a.locatie || '') !== lc(locAll)) { warns.push(bid + ' (' + a.type + ') staat al uitgeleend' + (a.locatie ? ' (' + a.locatie + ')' : '')); return; }
+          if (!a.scherm && ['beschikbaar', 'uitgeleend'].indexOf(a.status) < 0) { warns.push(bid + ' heeft in het register status "' + a.status + '"'); return; }
+          const al = LATEST_ACC.find(x => x.type === a.type && String(x.scherm) === toScr && x.accessoireID !== a.accessoireID && nowIds.every(n => lc(n) !== lc(x.accessoireID)));
+          if (al) warns.push('Scherm ' + toScr + ' heeft al een ' + a.type + ' (' + al.accessoireID + '); die wordt losgemaakt zodat ' + a.accessoireID + ' erin kan');
+          accPosts.push({ id: a.accessoireID, fields: { scherm: toScr, status: 'beschikbaar', locatie: '' }, ok: a.accessoireID + ' gekoppeld aan scherm ' + toScr });
+        } else {
+          if (a.status === 'uitgeleend' && !a.scherm) { if (lc(a.locatie || '') !== lc(locAll)) warns.push(bid + ' (' + a.type + ') staat al uitgeleend' + (a.locatie ? ' (' + a.locatie + ')' : '')); return; }
+          if (!a.scherm && a.status !== 'beschikbaar') { warns.push(bid + ' heeft in het register status "' + a.status + '"'); return; }
+          accPosts.push({ id: a.accessoireID, fields: { scherm: '', status: 'uitgeleend', locatie: locAll }, ok: a.accessoireID + ' uitgeleend' });
+        }
       });
-      // Eerder genoemd, nu niet meer (verwijderd of aanvraag afgerond/geannuleerd) en nergens anders actief: terug naar beschikbaar
+      // Eerder genoemd, nu niet meer (verwijderd of aanvraag afgerond/geannuleerd): loskoppelen / terug naar beschikbaar, tenzij elders actief
       oldIds.filter(o => !nowIds.some(n => lc(n) === lc(o))).forEach(bid => {
         const a = findAcc(bid);
-        if (a && !a.scherm && a.status === 'uitgeleend' && !btnOtherActive(bid)) accPosts.push({ id: a.accessoireID, fields: { status: 'beschikbaar', locatie: '' }, ok: a.accessoireID + ' weer beschikbaar' });
+        if (!a || btnOtherActive(bid)) return;
+        if ((a.scherm && String(a.scherm) === oldScrId) || (!a.scherm && a.status === 'uitgeleend')) accPosts.push({ id: a.accessoireID, fields: { scherm: '', status: 'beschikbaar', locatie: '' }, ok: a.accessoireID + ' weer beschikbaar' });
       });
     }
     // Scherm terug op beschikbaar bij afronden/annuleren of als er een ander scherm is toegewezen
