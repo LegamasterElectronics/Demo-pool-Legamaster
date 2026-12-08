@@ -843,15 +843,59 @@
         }
       }
     }
+    // ---- Koppeling met het register: buttons en scherm automatisch bijwerken (Bram vult het maar één keer in)
+    const terminal = ['afgerond', 'geannuleerd'].indexOf(payload.status) >= 0;
+    const locAll = [req0.shipCompanyName, req0.shipPostalCity].filter(Boolean).join(', ');
+    const splitIds = s => String(s || '').split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+    const lc = s => String(s).toLowerCase();
+    const isActive = r => ['afgerond', 'geannuleerd'].indexOf(r.status) < 0;
+    const btnOtherActive = bid => LATEST_REQUESTS.some(r => String(r.requestID) !== String(id) && isActive(r) && splitIds(r.buttonSerienummers).some(x => lc(x) === lc(bid)));
+    const scrOtherActive = sid => LATEST_REQUESTS.some(r => String(r.requestID) !== String(id) && isActive(r) && String(r.toegewezenScreenID || '').trim() === String(sid));
+    const accPosts = [], scrPosts = [], warns = [];
+    if (btnEl && LATEST_ACC.length) {
+      const nowIds = terminal ? [] : splitIds(payload.buttonSerienummers);
+      const oldIds = splitIds(req0.buttonSerienummers);
+      const findAcc = bid => LATEST_ACC.find(x => lc(x.accessoireID) === lc(bid));
+      nowIds.forEach(bid => {
+        const a = findAcc(bid);
+        if (!a) { warns.push(bid + ' staat niet in het register (wordt alleen bij de aanvraag bewaard)'); return; }
+        if (a.type !== 'AirServer Button') warns.push(bid + ' is in het register geen AirServer Button maar "' + a.type + '"');
+        if (a.scherm) { warns.push(bid + ' zit in scherm ' + a.scherm + ' en wordt niet los uitgeleend'); return; }
+        if (a.status === 'uitgeleend') { if (lc(a.locatie || '') !== lc(locAll)) warns.push(bid + ' staat al uitgeleend' + (a.locatie ? ' (' + a.locatie + ')' : '')); return; }
+        if (a.status === 'beschikbaar') accPosts.push({ id: a.accessoireID, fields: { status: 'uitgeleend', locatie: locAll }, ok: a.accessoireID + ' uitgeleend' });
+        else warns.push(bid + ' heeft in het register status "' + a.status + '"');
+      });
+      // Eerder genoemd, nu niet meer (verwijderd of aanvraag afgerond/geannuleerd) en nergens anders actief: terug naar beschikbaar
+      oldIds.filter(o => !nowIds.some(n => lc(n) === lc(o))).forEach(bid => {
+        const a = findAcc(bid);
+        if (a && !a.scherm && a.status === 'uitgeleend' && !btnOtherActive(bid)) accPosts.push({ id: a.accessoireID, fields: { status: 'beschikbaar', locatie: '' }, ok: a.accessoireID + ' weer beschikbaar' });
+      });
+    }
+    // Scherm terug op beschikbaar bij afronden/annuleren of als er een ander scherm is toegewezen
+    const oldScr = String(req0.toegewezenScreenID || '').trim();
+    const releaseScr = oldScr && (terminal || oldScr !== newScr) ? LATEST_SCREENS.find(s => String(s.screenID) === oldScr) : null;
+    if (releaseScr && releaseScr.status === 'uitgeleend' && !scrOtherActive(oldScr)) {
+      if (confirm('Scherm ' + oldScr + ' staat nog op "uitgeleend" (' + (releaseScr.locatie || 'onbekende locatie') + ').\n\nTerugzetten op "beschikbaar"?\n(Accessoires in dat scherm komen daarmee ook weer vrij.)')) {
+        scrPosts.push({ action: 'updateScreen', password: PASSWORD, screenId: oldScr, status: 'beschikbaar', verantwoordelijke: '', uitleendatum: '', verwachteTerugkomst: '' });
+      }
+    }
+    if (warns.length && !confirm('Let op:\n\n• ' + warns.join('\n• ') + '\n\nToch opslaan?')) {
+      btn.disabled = false; btn.textContent = 'Wijzigingen opslaan';
+      return;
+    }
     const post = p => fetch(APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(p) }).then(r => r.json());
     post(payload)
       .then(data => {
         if (!data.ok) { toast('Mislukt: ' + data.error); return; }
         OPEN_REQUEST_IDS.add(id);
-        if (!lendPayload) { toast('Aanvraag bijgewerkt'); loadRequests(); loadScreens && loadScreens(); return; }
-        return post(lendPayload).then(d2 => {
-          toast(d2.ok ? 'Aanvraag bijgewerkt en scherm ' + newScr + ' staat op uitgeleend' : 'Aanvraag opgeslagen, maar scherm bijwerken mislukte: ' + d2.error);
-          loadRequests(); loadScreens && loadScreens();
+        const msgs = ['Aanvraag bijgewerkt'];
+        let chain = Promise.resolve();
+        if (lendPayload) chain = chain.then(() => post(lendPayload)).then(d2 => { msgs.push(d2.ok ? 'scherm ' + newScr + ' uitgeleend' : 'scherm bijwerken mislukte: ' + d2.error); });
+        scrPosts.forEach(p => { chain = chain.then(() => post(p)).then(d2 => { if (d2.ok) { markReturned(p.screenId); msgs.push('scherm ' + p.screenId + ' weer beschikbaar'); } else msgs.push('scherm ' + p.screenId + ' bijwerken mislukte: ' + d2.error); }); });
+        accPosts.forEach(p => { chain = chain.then(() => post(Object.assign({ action: 'updateAccessoire', password: PASSWORD, accessoireId: p.id }, p.fields))).then(d2 => { msgs.push(d2.ok ? p.ok : p.id + ' bijwerken mislukte: ' + d2.error); }); });
+        return chain.then(() => {
+          toast(msgs.join(' · '));
+          loadRequests(); loadScreens && loadScreens(); loadAccessories();
         });
       })
       .catch(() => toast('Mislukt: kan niet verbinden'))
